@@ -1,4 +1,27 @@
-const CACHE='sfx-generator-v0153';
-self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./','./index.html','./manifest.webmanifest','./icon.png'])).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('sfx-generator-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==self.location.origin)return;e.respondWith(fetch(e.request).catch(()=>caches.match(e.request).then(r=>r||(e.request.mode==='navigate'?caches.match('./index.html'):Response.error()))))});
+const VERSION='v0.16', CACHE='sfx-generator-v016';
+const ROOT=self.registration.scope;
+const FILES=['index.html','manifest.webmanifest','icon.png'];
+const urls=FILES.map(f=>new URL(f,ROOT).href);
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+  const responses=await Promise.all(urls.map(async u=>{const r=await fetch(new Request(u,{cache:'reload'}));if(!r.ok)throw Error('Cannot cache '+u);return r}));
+  if(!(await responses[0].clone().text()).includes('<title>SFX Generator '+VERSION+'</title>'))throw Error('Deployment version mismatch');
+  const c=await caches.open(CACHE);
+  try{await Promise.all(urls.map((u,i)=>c.put(u,responses[i])))}catch(e){await caches.delete(CACHE);throw e}
+})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+  await Promise.all((await caches.keys()).filter(k=>k.startsWith('sfx-generator-')&&k!==CACHE).map(k=>caches.delete(k)));
+  await self.clients.claim();
+})()));
+self.addEventListener('message',event=>{
+  if(event.data?.type==='ACTIVATE016')event.waitUntil(self.skipWaiting());
+  if(event.data?.type==='STATUS016'&&event.ports[0])event.waitUntil((async()=>{
+    const c=await caches.open(CACHE);const ready=(await Promise.all(urls.map(u=>c.match(u)))).every(Boolean);
+    event.ports[0].postMessage({ready,version:VERSION});
+  })());
+});
+self.addEventListener('fetch',event=>{
+  const r=event.request,u=new URL(r.url);if(r.method!=='GET'||!r.url.startsWith(ROOT))return;
+  const key=r.mode==='navigate'&&[ROOT,new URL('index.html',ROOT).href].includes(u.origin+u.pathname)?urls[0]:urls.find(x=>x===u.origin+u.pathname);
+  if(!key)return;
+  event.respondWith((async()=>{const c=await caches.open(CACHE);const hit=await c.match(key);return hit||fetch(r)})());
+});
