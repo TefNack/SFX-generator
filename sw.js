@@ -1,4 +1,4 @@
-const VERSION='v0.20.0', CACHE='sfx-generator-v0200';
+const VERSION='v0.20.1', CACHE='sfx-generator-v0201';
 const ROOT=self.registration.scope;
 const FILES=['index.html','manifest.webmanifest','icon.png'];
 const urls=FILES.map(f=>new URL(f,ROOT).href);
