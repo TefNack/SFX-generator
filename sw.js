@@ -1,10 +1,10 @@
-const VERSION='v0.20.2', CACHE='sfx-generator-v0202';
+const VERSION='v0.20.2a', CACHE='sfx-generator-v0202a';
 const ROOT=self.registration.scope;
 const FILES=['index.html','manifest.webmanifest','icon.png'];
 const urls=FILES.map(f=>new URL(f,ROOT).href);
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const responses=await Promise.all(urls.map(async u=>{const r=await fetch(new Request(u,{cache:'reload'}));if(!r.ok)throw Error('Cannot cache '+u);return r}));
-  if(!(await responses[0].clone().text()).includes('<title>SFX Generator '+VERSION+'</title>'))throw Error('Deployment version mismatch');
+  if(!(await responses[0].clone().text()).includes('<title>FreQRAFT '+VERSION+'</title>'))throw Error('Deployment version mismatch');
   const c=await caches.open(CACHE);
   try{await Promise.all(urls.map((u,i)=>c.put(u,responses[i])))}catch(e){await caches.delete(CACHE);throw e}
 })()));
